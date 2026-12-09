@@ -5,6 +5,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.RouteInfo
 import android.os.Build
+import com.hhst.youtubelite.core.YoutubeDomainFronting
 import java.net.InetAddress
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
@@ -31,7 +32,7 @@ internal object LocalCastNetwork {
         }, target)
     }
 
-    fun httpClient(network: Network?): OkHttpClient = OkHttpClient.Builder()
+    fun httpClient(network: Network?): OkHttpClient = YoutubeDomainFronting.install(OkHttpClient.Builder())
         .proxy(Proxy.NO_PROXY).followRedirects(false)
         .connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS)
         .apply {
