@@ -7,8 +7,9 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
-import android.webkit.WebResourceRequest
+import android.webkit.CookieManager
 import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -58,10 +59,15 @@ class TrafficVerificationActivity : ComponentActivity() {
         }
         bar.addView(title)
         bar.addView(close)
+        val cookies = CookieManager.getInstance()
         val web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            val webUserAgent = settings.userAgentString
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                    WebViewDomainFronting.intercept(request, cookies, webUserAgent)
+
                 private var failedUrl: String? = null
                 private fun allowed(url: String) = UrlPolicy.isTrafficChallenge(url) || UrlPolicy.isAllowedUrl(url)
 
