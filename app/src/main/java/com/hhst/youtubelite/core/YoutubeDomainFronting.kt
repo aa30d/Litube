@@ -20,15 +20,17 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 
 /**
- * Sends the TLS SNI `www.google.com` for YouTube web and Googlevideo requests while leaving
- * the URL host, DNS lookup, and HTTP authority untouched. This is intentionally limited to
- * app-owned OkHttp clients; Android WebView uses a separate Chromium network stack.
+ * Sends TLS SNI and resolves DNS using `www.google.com` for YouTube web and Googlevideo hosts,
+ * while keeping the request URL and HTTP authority at the original host. App-owned OkHttp
+ * clients use it directly; eligible WebView GET/HEAD requests are bridged through OkHttp.
  */
 internal object YoutubeDomainFronting {
     const val FRONT_SNI_HOST = "www.google.com"
+    private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com")
 
     private data class DefaultTls(val socketFactory: SSLSocketFactory, val trustManager: X509TrustManager)
 
@@ -45,18 +47,24 @@ internal object YoutubeDomainFronting {
     }
 
     /** Install SNI rewriting and corresponding front-host certificate verification on a client. */
-    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder {
+    fun install(builder: OkHttpClient.Builder, delegateDns: Dns = Dns.SYSTEM): OkHttpClient.Builder {
         val tls = defaultTls
         return builder
+            .dns(frontingDns(delegateDns))
             .sslSocketFactory(FrontingSocketFactory(tls.socketFactory), tls.trustManager)
             .hostnameVerifier(frontingHostnameVerifier(HttpsURLConnection.getDefaultHostnameVerifier()))
+    }
+
+    internal fun frontingDns(delegate: Dns): Dns = Dns { host ->
+        delegate.lookup(sniFor(host) ?: host)
     }
 
     /** Exact YouTube web host plus all rotating Googlevideo CDN hostnames. */
     internal fun sniFor(host: String?): String? {
         val normalized = host?.removeSuffix(".")?.lowercase(Locale.ROOT) ?: return null
         val isGooglevideo = normalized == "googlevideo.com" || normalized.endsWith(".googlevideo.com")
-        return if (normalized == "www.youtube.com" || isGooglevideo) FRONT_SNI_HOST else null
+        val isYoutube = normalized in YOUTUBE_HOSTS
+        return if (isYoutube || isGooglevideo) FRONT_SNI_HOST else null
     }
 
     internal fun frontingHostnameVerifier(delegate: HostnameVerifier): HostnameVerifier =

@@ -9,6 +9,7 @@ import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import okhttp3.Dns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,14 +21,30 @@ class YoutubeDomainFrontingTest {
     @Test
     fun onlyYoutubeAndGooglevideoHostsUseTheFrontingSni() {
         assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("www.youtube.com"))
+        assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("youtube.com"))
+        assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("m.youtube.com"))
         assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("www.googlevideo.com"))
         assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("r2---sn-a5mekn.googlevideo.com"))
         assertEquals(YoutubeDomainFronting.FRONT_SNI_HOST, YoutubeDomainFronting.sniFor("GOOGLEVIDEO.COM."))
 
-        assertNull(YoutubeDomainFronting.sniFor("youtube.com"))
-        assertNull(YoutubeDomainFronting.sniFor("m.youtube.com"))
         assertNull(YoutubeDomainFronting.sniFor("googlevideo.com.attacker.invalid"))
         assertNull(YoutubeDomainFronting.sniFor("example.com"))
+    }
+
+    @Test
+    fun dnsResolvesFrontHostForYoutubeAndGooglevideoButKeepsOtherLookups() {
+        val lookups = mutableListOf<String>()
+        val addresses = listOf(InetAddress.getByName("203.0.113.7"))
+        val dns = YoutubeDomainFronting.frontingDns(Dns { host -> lookups += host; addresses })
+
+        assertEquals(addresses, dns.lookup("www.youtube.com"))
+        assertEquals(addresses, dns.lookup("youtube.com"))
+        assertEquals(addresses, dns.lookup("r2---sn-a5mekn.googlevideo.com"))
+        assertEquals(addresses, dns.lookup("api.example.com"))
+        assertEquals(
+            listOf("www.google.com", "www.google.com", "www.google.com", "api.example.com"),
+            lookups,
+        )
     }
 
     @Test

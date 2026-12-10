@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -16,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.hhst.youtubelite.core.Constants
+import com.hhst.youtubelite.core.WebViewDomainFronting
 import com.hhst.youtubelite.core.WebViewTimerHandle
 import com.hhst.youtubelite.core.WebViewTimerOccupancy
 import com.hhst.youtubelite.core.WebViewTimerOwner
@@ -84,7 +86,12 @@ class ChatWebSignInActivity : ComponentActivity() {
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             userAgentString = Constants.userAgent().replace("; wv", "").replace("Version/4.0 ", "")
         }
+        val profileCookies = WebViewCompat.getProfile(browser).cookieManager
+        val webUserAgent = browser.settings.userAgentString
         browser.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                WebViewDomainFronting.intercept(request, profileCookies, webUserAgent)
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !allowed(request.url.toString())
             @Suppress("OverridingDeprecatedMember")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = !allowed(url)

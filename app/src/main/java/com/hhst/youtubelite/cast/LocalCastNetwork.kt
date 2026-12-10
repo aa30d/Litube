@@ -32,17 +32,18 @@ internal object LocalCastNetwork {
         }, target)
     }
 
-    fun httpClient(network: Network?): OkHttpClient = YoutubeDomainFronting.install(OkHttpClient.Builder())
-        .proxy(Proxy.NO_PROXY).followRedirects(false)
-        .connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS)
-        .apply {
-            network?.let {
-                socketFactory(it.socketFactory)
-                dns(object : Dns {
-                    override fun lookup(hostname: String): List<InetAddress> = it.getAllByName(hostname).toList()
-                })
+    fun httpClient(network: Network?): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY).followRedirects(false)
+            .connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS)
+        val dns = network?.let { selected ->
+            builder.socketFactory(selected.socketFactory)
+            object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> = selected.getAllByName(hostname).toList()
             }
-        }.build()
+        } ?: Dns.SYSTEM
+        return YoutubeDomainFronting.install(builder, dns).build()
+    }
 
     internal data class Subnet(val address: InetAddress, val prefixLength: Int) {
         fun contains(target: InetAddress): Boolean {
